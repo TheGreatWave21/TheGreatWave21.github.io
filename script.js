@@ -7,6 +7,7 @@
      3. Soft spotlight on project cards that follows the pointer
      4. Pixel icons + the pixel cat (drawn from small bitmaps below)
      5. A live double pendulum in the hero, plus live GitHub and Lichess panels
+        (with a live board while I play chess)
      6. Hidden commands: type a word anywhere on the page
           whoami · sudo · coffee · quote · wave · matrix · warp · play
         plus the Konami code (up up down down left right left right b a)
@@ -767,6 +768,8 @@ const LAB_COLORS = {
       .catch(fail);
   })();
 
+  let reloadChess = function () {};
+
   /* ---- 5c. Live chess panel -------------------------------------------------
      My Lichess ratings, straight from the public Lichess API (no key needed).
      The answer is kept for 10 minutes. Change MODES to show other game types. */
@@ -823,11 +826,17 @@ const LAB_COLORS = {
       list.replaceChildren(el("li", "activity-status", "Live ratings couldn’t load right now. See the profile on Lichess."));
     }
 
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(KEY) || "null");
-      if (cached && Date.now() - cached.t < MAX_AGE) { render(cached.d); return; }
-    } catch (e) { /* storage unavailable: just fetch */ }
+    function load(useCache) {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(KEY) || "null");
+        if (useCache && cached && Date.now() - cached.t < MAX_AGE) { render(cached.d); return; }
+      } catch (e) { /* storage unavailable: just fetch */ }
+      fetchRatings();
+    }
+    reloadChess = function () { load(false); }; // used after a live game ends
+    load(true);
 
+    function fetchRatings() {
     fetch("https://lichess.org/api/user/" + USER, { headers: { Accept: "application/json" } })
       .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
       .then(function (j) {
@@ -839,6 +848,288 @@ const LAB_COLORS = {
         render(d);
       })
       .catch(fail);
+    }
+  })();
+
+  /* ---- 5d. Live chess -------------------------------------------------------
+     While I play on Lichess, the site shows the game live: a LIVE badge in
+     the header, and a pixel board in the chess panel with clocks and the
+     ginger cat reacting to the game. Uses the public Lichess API only:
+       /api/users/status?withGameIds=true   is Schildie playing? which game?
+       /api/stream/game/{id}                every move and both clocks, live
+     Checks every 20 s while the page is visible. After a game the result
+     shows for a minute, then the panel goes back to the ratings.
+     Test with any live game: add ?chess-live=GAMEID to the page address.    */
+  (function initLive() {
+    const box = document.getElementById("chess-live");
+    const pill = document.getElementById("live-pill");
+    if (!box || !window.fetch || !window.TextDecoder) return;
+    const ME = "schildie";
+    const POLL_MS = 20000;
+    const SQ = 12;                                   // board square, in pixels
+    const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    const testId = new URLSearchParams(location.search).get("chess-live");
+
+    /* original pixel pieces: "#" = body; the outline is added automatically */
+    const SHAPES = {
+      p: ["..........", "....##....", "...####...", "...####...", "....##....", "...####...", "....##....", "...####...", "..######..", ".########."],
+      r: ["..#.##.#..", "..######..", "...####...", "...####...", "...####...", "...####...", "...####...", "..######..", ".########.", ".########."],
+      n: ["....#.....", "...####...", "..######..", ".###.###..", "....####..", "...####...", "..#####...", "..######..", ".########.", ".########."],
+      b: ["....##....", "...####...", "..###.##..", "..##.###..", "...####...", "....##....", "...####...", "..######..", ".########.", ".########."],
+      q: [".#..##..#.", ".#.####.#.", "..######..", "...####...", "...####...", "....##....", "...####...", "..######..", ".########.", ".########."],
+      k: ["....##....", "..######..", "....##....", "..######..", ".########.", "..######..", "...####...", "..######..", ".########.", ".########."],
+    };
+    const PIECE_COLORS = {
+      w: { f: "#f4f7f4", h: "#ffffff", o: "#06110a" },
+      b: { f: "#262b33", h: "#4a5361", o: "#06110a" },
+    };
+    const pieces = {};
+    Object.keys(SHAPES).forEach(function (t) {
+      ["w", "b"].forEach(function (side) {
+        const m = SHAPES[t];
+        const cv = document.createElement("canvas");
+        cv.width = SQ; cv.height = SQ;
+        const x = cv.getContext("2d");
+        const on = function (cx, cy) { return cy >= 0 && cy < 10 && cx >= 0 && cx < 10 && m[cy][cx] === "#"; };
+        for (let y = -1; y <= 10; y++) for (let xx = -1; xx <= 10; xx++) {
+          let col = null;
+          if (on(xx, y)) col = (!on(xx, y - 1) ? PIECE_COLORS[side].h : PIECE_COLORS[side].f);
+          else if (on(xx + 1, y) || on(xx - 1, y) || on(xx, y + 1) || on(xx, y - 1)) col = PIECE_COLORS[side].o;
+          if (col) { x.fillStyle = col; x.fillRect(xx + 1, y + 1, 1, 1); }
+        }
+        pieces[side + t] = cv;
+      });
+    });
+
+    /* the panel: board, players, clocks and the cat */
+    box.innerHTML = "";
+    const head = el("p", "live-head");
+    const grid = el("div", "live-grid");
+    const board = el("canvas", "live-board");
+    board.width = SQ * 8; board.height = SQ * 8;
+    board.setAttribute("role", "img");
+    const bctx = board.getContext("2d");
+    const side = el("div", "live-side");
+    const top = el("div", "live-player");
+    const bottom = el("div", "live-player");
+    const lastMove = el("p", "live-move");
+    const catWrap = el("div", "live-cat");
+    const bubble = el("span", "live-bubble", "hmm…");
+    const watch = el("a", "live-watch", "Watch on Lichess");
+    watch.target = "_blank";
+    watch.rel = "noopener noreferrer";
+    side.append(top, lastMove, bottom, watch);
+    grid.append(board, side, catWrap);
+    box.append(head, grid);
+
+    // the cat's faces (changes to the sitting cat's rows)
+    const eyesRow = CAT_SIT[8];
+    const swap = function (row, xs, ch) { const a = row.split(""); xs.forEach(function (x) { a[x] = ch; }); return a.join(""); };
+    const MOODS = {
+      think: { rows: {}, text: "hmm…" },
+      happy: { rows: { 7: swap(CAT_SIT[7], [8, 13], "e"), 8: swap(swap(eyesRow, [8, 13], "b"), [7, 9, 12, 14], "e") }, text: "yum!" },
+      shock: { rows: { 7: swap(swap(CAT_SIT[7], [8, 14], "e"), [7, 13], "w") }, text: "oh no…" }, // big round eyes
+    };
+    const faces = {};
+    Object.keys(MOODS).forEach(function (k) {
+      const svg = pixelSVG(withRows(CAT_SIT, MOODS[k].rows), CAT_SIT_COLORS);
+      svg.classList.add("live-face");
+      faces[k] = svg;
+      catWrap.append(svg);
+    });
+    catWrap.append(bubble);
+
+    let G = null;          // the game being shown
+    let ctrl = null;       // aborts the stream
+    let endTimer = 0;
+
+    function setMood(m, hold) {
+      if (!G) return;
+      G.mood = m;
+      G.moodUntil = performance.now() + (hold || 0);
+      Object.keys(faces).forEach(function (k) { faces[k].style.display = k === m ? "block" : "none"; });
+      bubble.textContent = MOODS[m].text;
+    }
+
+    function parseFen(fen) {
+      const rows = fen.split(" ")[0].split("/");
+      const sq = [];
+      rows.forEach(function (r) {
+        const line = [];
+        for (const ch of r) {
+          if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) line.push(null);
+          else line.push((ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase());
+        }
+        sq.push(line);
+      });
+      return { sq: sq, turn: fen.split(" ")[1] === "w" ? "white" : "black" };
+    }
+    function material(sq, color) {
+      let m = 0;
+      sq.forEach(function (r) { r.forEach(function (p) { if (p && p[0] === color[0]) m += VALUE[p[1]]; }); });
+      return m;
+    }
+
+    function drawBoard() {
+      if (!G || !G.pos) return;
+      const flip = G.me === "black";
+      const lm = G.lm ? [G.lm.slice(0, 2), G.lm.slice(2, 4)] : [];
+      for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+        const rank = flip ? r : 7 - r, file = flip ? 7 - f : f;   // board square shown at (f, r)
+        const name = "abcdefgh"[file] + (rank + 1);
+        bctx.fillStyle = (rank + file) % 2 ? "#5fa36f" : "#2f5a3c";
+        bctx.fillRect(f * SQ, r * SQ, SQ, SQ);
+        if (lm.indexOf(name) >= 0) {
+          bctx.fillStyle = "rgba(215, 245, 106, 0.5)";
+          bctx.fillRect(f * SQ, r * SQ, SQ, SQ);
+        }
+        const p = G.pos.sq[7 - rank][file];
+        if (p) bctx.drawImage(pieces[p], f * SQ, r * SQ);
+      }
+      board.setAttribute("aria-label", "Live chess board. " + (G.pos.turn === G.me ? "Kenan" : "The opponent") + " to move.");
+    }
+
+    function clock(sec) {
+      sec = Math.max(0, sec);
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return m + ":" + String(s).padStart(2, "0") + (sec < 10 ? "." + Math.floor((sec % 1) * 10) : "");
+    }
+    function player(elm, color) {
+      const pl = G.players[color] || {};
+      const name = (pl.user && pl.user.name) || (pl.aiLevel ? "Stockfish level " + pl.aiLevel : "Anonymous");
+      const title = pl.user && pl.user.title ? pl.user.title + " " : "";
+      let t = color === "white" ? G.wc : G.bc;
+      const ticking = G.live && G.pos && G.pos.turn === color && G.moves >= 2;
+      if (ticking && t != null) t -= (performance.now() - G.at) / 1000;
+      elm.replaceChildren(
+        el("span", "live-dot " + color),
+        el("span", "live-name", title + name + (pl.rating ? " (" + pl.rating + ")" : "")),
+        el("span", "live-clock" + (ticking ? " on" : ""), t == null ? "–" : clock(t))
+      );
+    }
+    function drawSide() {
+      if (!G) return;
+      const opp = G.me === "white" ? "black" : "white";
+      player(top, opp);
+      player(bottom, G.me);
+      lastMove.textContent = G.lm ? "last move " + G.lm.slice(0, 2) + " → " + G.lm.slice(2, 4) : G.live ? "waiting for the first move" : "final position";
+    }
+
+    // the clocks tick between moves
+    setInterval(function () { if (G && G.live && !document.hidden) drawSide(); }, 200);
+
+    function show(on) {
+      box.hidden = !on;
+      if (pill) pill.hidden = !on;
+    }
+
+    function handle(o) {
+      if (o.players) {                                   // first line: who plays what
+        G.players = o.players;
+        const w = o.players.white && o.players.white.user, b = o.players.black && o.players.black.user;
+        G.me = b && b.id === ME ? "black" : "white";
+        const kind = [o.speed, o.rated ? "rated" : "casual"].filter(Boolean).join(" · ");
+        G.kind = kind;
+        head.replaceChildren(el("span", "live-badge", "LIVE"), document.createTextNode(" Kenan is playing " + (o.speed || "chess") + (o.rated ? " · rated" : "")));
+        if (!(w && w.id === ME) && !(b && b.id === ME)) head.lastChild.textContent = " Live game (test view)";
+      }
+      if (o.fen) {
+        const pos = parseFen(o.fen);
+        if (G.pos && o.lm && performance.now() - G.started > 1500) {   // react to new moves only
+          const opp = G.me === "white" ? "black" : "white";
+          const mover = pos.turn === "white" ? "black" : "white";
+          const lostOpp = material(G.pos.sq, opp) - material(pos.sq, opp);
+          const lostMe = material(G.pos.sq, G.me) - material(pos.sq, G.me);
+          if (mover === G.me && lostOpp > 0) setMood("happy", 2600);
+          else if (mover !== G.me && lostMe > 0) setMood("shock", 2600);
+        }
+        G.pos = pos;
+        G.lm = o.lm || null;
+        if (o.wc != null) G.wc = o.wc;
+        if (o.bc != null) G.bc = o.bc;
+        G.at = performance.now();
+        G.moves++;
+        drawBoard();
+        drawSide();
+      }
+      if (o.status && o.status.name && o.status.name !== "started") finish(o);
+    }
+
+    function start(id) {
+      if (ctrl) ctrl.abort();
+      clearTimeout(endTimer);
+      ctrl = new AbortController();
+      G = { id: id, players: {}, me: "white", pos: null, lm: null, wc: null, bc: null, at: 0, moves: 0, live: true, started: performance.now(), mood: "think" };
+      watch.href = "https://lichess.org/" + id;
+      head.replaceChildren(el("span", "live-badge", "LIVE"), document.createTextNode(" connecting…"));
+      setMood("think");
+      show(true);
+      fetch("https://lichess.org/api/stream/game/" + encodeURIComponent(id), { signal: ctrl.signal })
+        .then(function (res) {
+          if (!res.ok || !res.body) throw new Error(res.status);
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "";
+          return (function read() {
+            return reader.read().then(function (r) {
+              if (r.done) { finish(null); return; }
+              buf += dec.decode(r.value, { stream: true });
+              const lines = buf.split("\n");
+              buf = lines.pop();
+              lines.forEach(function (line) { if (line.trim()) try { handle(JSON.parse(line)); } catch (e) { /* skip a bad line */ } });
+              return read();
+            });
+          })();
+        })
+        .catch(function (e) { if (e.name !== "AbortError") finish(null); });
+    }
+
+    // the game is over: show the result for a minute, then back to the ratings
+    function finish(o) {
+      if (!G || !G.live) return;
+      G.live = false;
+      const id = G.id;
+      const say = function (status, winner) {
+        let text = "Game over";
+        if (winner) text = winner === G.me ? "Kenan won! 🎉" : "Kenan lost this one";
+        else if (status && /draw|stalemate/.test(status)) text = "Draw";
+        else if (status === "aborted") text = "Game aborted";
+        head.replaceChildren(el("span", "live-badge done", "ENDED"), document.createTextNode(" " + text));
+        setMood(winner ? (winner === G.me ? "happy" : "shock") : "think", 60000);
+        if (pill) pill.hidden = true;
+        drawSide();
+      };
+      if (o && o.status) say(o.status.name, o.winner);
+      else {
+        fetch("https://lichess.org/game/export/" + id + "?moves=false", { headers: { Accept: "application/json" } })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { say(j.status, j.winner); })
+          .catch(function () { say(null, null); });
+      }
+      endTimer = setTimeout(function () {
+        show(false);
+        G = null;
+        try { sessionStorage.removeItem("lichess-v1"); } catch (e) { /* ignore */ }
+        reloadChess();
+      }, 60000);
+    }
+
+    function poll() {
+      if (document.hidden || (G && G.live)) return;
+      fetch("https://lichess.org/api/users/status?ids=" + ME + "&withGameIds=true")
+        .then(function (r) { return r.json(); })
+        .then(function (list) {
+          const me = list && list[0];
+          if (me && me.playing && me.playingId && (!G || G.id !== me.playingId)) start(me.playingId);
+        })
+        .catch(function () { /* try again next time */ });
+    }
+
+    show(false);
+    if (testId) { start(testId); return; }
+    poll();
+    setInterval(poll, POLL_MS);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
   })();
 
   /* ---- 6. Hidden commands -------------------------------------------------- */

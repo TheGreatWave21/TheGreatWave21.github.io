@@ -34,8 +34,8 @@
        Without JS everything is simply visible. -->
   <script>document.documentElement.classList.add("js");</script>
 
-  <link rel="stylesheet" href="style.css?v=21" />
-  <script src="script.js?v=19" defer></script>
+  <link rel="stylesheet" href="style.css?v=23" />
+  <script src="script.js?v=21" defer></script>
 </head>
 
 <body>
@@ -56,6 +56,8 @@
         <a href="#now">Now</a>
         <a href="#contact">Contact</a>
       </nav>
+      <!-- Shown by script.js only while I am playing on Lichess -->
+      <a class="live-pill" id="live-pill" href="#chess" hidden><i aria-hidden="true"></i>LIVE<span class="live-pill-text"> · playing chess</span></a>
     </div>
     <!-- 8-bit scroll progress bar (filled by script.js) -->
     <div class="progress" aria-hidden="true"><i id="progress"></i></div>
@@ -244,6 +246,8 @@
           <h3 class="sub-title">Chess on Lichess</h3>
           <a class="activity-all" href="https://lichess.org/@/Schildie" target="_blank" rel="noopener noreferrer">@Schildie<span class="sr-only"> on Lichess (opens in a new tab)</span></a>
         </div>
+        <!-- Live board: filled by script.js while I am playing a game -->
+        <div class="chess-live" id="chess-live" hidden></div>
         <ul class="chess-stats" id="chess-stats" aria-live="polite">
           <li class="activity-status">Loading live ratings…</li>
         </ul>
