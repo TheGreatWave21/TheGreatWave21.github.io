@@ -6,7 +6,7 @@
      2. Step-in entrance for content as it scrolls into view
      3. Soft spotlight on project cards that follows the pointer
      4. Pixel icons + the pixel robot (drawn from small bitmaps below)
-     5. The pixel wave in the hero
+     5. A live double pendulum in the hero, and a live GitHub panel
      6. Hidden commands: type a word anywhere on the page
           whoami · sudo · coffee · quote · wave · matrix · warp · play
         plus the Konami code (up up down down left right left right b a)
@@ -293,25 +293,134 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
     }
   }
 
-  /* ---- 5. Hero pixel wave -------------------------------------------------
-     A grid of points forms a surface of overlapping sine waves; every few
-     seconds a bigger swell rolls from right to left. Each point is drawn as
-     a square snapped to a pixel grid, in a limited 8-bit green palette.
-     Tilts a little toward the mouse; pauses when off screen.              */
-  (function initWave() {
-    const canvas = document.getElementById("wave");
-    if (!canvas || !canvas.getContext) return;
-    const box = canvas.parentElement;
+  /* ---- 5. Hero double pendulum --------------------------------------------
+     A real double pendulum: two point masses on light rods, moved by the
+     exact equations of motion (Lagrangian mechanics), integrated with
+     4th-order Runge-Kutta in 1 ms steps. Gravity is 9.81 m/s², the rods are
+     1.0 m and 0.9 m long, each weight is 1 kg, and a little joint friction
+     slowly takes energy out, as in a real one.
+     Grab the inner weight: the outer one swings from your hand.
+     Grab the outer weight: the arm follows it. Let go while moving to throw.
+     Pauses when off screen.                                                 */
+  (function initPendulum() {
+    const box = document.getElementById("toy");
+    const canvas = document.getElementById("toy-canvas");
+    if (!box || !canvas || !canvas.getContext) return;
+    const hero = box.parentElement;
     const ctx = canvas.getContext("2d");
+    const out1 = document.getElementById("toy-t1");
+    const out2 = document.getElementById("toy-t2");
+    const outE = document.getElementById("toy-e");
+    const resetBtn = document.getElementById("toy-reset");
 
-    const COLS = 46;
-    const ROWS = 26;
-    const PALETTE = ["#1f3325", "#2f5a3c", "#3f7d52", "#5fa36f", "#8fd8a5", "#d8f5e0"];
-    let w = 0, h = 0, focal = 0, px = 4;
-    let tiltX = 0, tiltY = 0, aimX = 0, aimY = 0;
+    // Physical constants (SI units)
+    const G = 9.81;            // gravity, m/s²
+    const L1 = 1.0, L2 = 0.9;  // rod lengths, m
+    const M1 = 1.0, M2 = 1.0;  // masses, kg
+    const FRICTION = 0.004;    // joint friction, 1/s
+    const H = 1 / 1000;        // integration step, s
+    const MAX_W = 30;          // limit for thrown angular speed, rad/s
+    const V_MIN = -(M1 + M2) * G * L1 - M2 * G * L2; // potential energy at rest
+
+    const START = [2.1, 2.9, 0, 0]; // released from high up, at rest
+    let s = REDUCED ? [0, 0, 0, 0] : START.slice(); // θ1, θ2, ω1, ω2
+
+    let w = 0, h = 0, scale = 1, px0 = 0, py0 = 0, r1 = 10, r2 = 12;
+    let grab = 0;              // 0 = free, 1 = inner weight held, 2 = outer weight held
+    let aim = null;            // pointer position in metres, relative to the pivot
+    let alpha1 = 0;            // estimated angular acceleration of the held inner arm
+    let trail = [];            // recent positions of the outer weight (metres)
+    let simTime = 0, lastNow = 0, lastReadout = 0;
     let running = false, visible = true, raf = 0;
-    const t0 = performance.now();
 
+    /* Time derivatives of the state. While the inner weight is held, its
+       motion is given (θ1, ω1, alpha1) and only the outer arm is free. */
+    function deriv(t1, t2, w1, w2) {
+      const d = t1 - t2;
+      const sd = Math.sin(d), cd = Math.cos(d);
+      if (grab === 1) {
+        const a2 = (-G * Math.sin(t2) - L1 * alpha1 * cd + L1 * w1 * w1 * sd) / L2 - FRICTION * (w2 - w1);
+        return [w1, w2, 0, a2];
+      }
+      const den = 2 * M1 + M2 - M2 * Math.cos(2 * d);
+      const a1 = (-G * (2 * M1 + M2) * Math.sin(t1) - M2 * G * Math.sin(t1 - 2 * t2) -
+        2 * sd * M2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)) / (L1 * den) - FRICTION * w1;
+      const a2 = (2 * sd * (w1 * w1 * L1 * (M1 + M2) + G * (M1 + M2) * Math.cos(t1) +
+        w2 * w2 * L2 * M2 * cd)) / (L2 * den) - FRICTION * (w2 - w1);
+      return [w1, w2, a1, a2];
+    }
+
+    function rk4(dt) {
+      const k1 = deriv(s[0], s[1], s[2], s[3]);
+      const k2 = deriv(s[0] + k1[0] * dt / 2, s[1] + k1[1] * dt / 2, s[2] + k1[2] * dt / 2, s[3] + k1[3] * dt / 2);
+      const k3 = deriv(s[0] + k2[0] * dt / 2, s[1] + k2[1] * dt / 2, s[2] + k2[2] * dt / 2, s[3] + k2[3] * dt / 2);
+      const k4 = deriv(s[0] + k3[0] * dt, s[1] + k3[1] * dt, s[2] + k3[2] * dt, s[3] + k3[3] * dt);
+      for (let i = 0; i < 4; i++) s[i] += (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) * dt / 6;
+    }
+
+    function energy() {
+      const [t1, t2, w1, w2] = s;
+      const kin = 0.5 * M1 * L1 * L1 * w1 * w1 +
+        0.5 * M2 * (L1 * L1 * w1 * w1 + L2 * L2 * w2 * w2 + 2 * L1 * L2 * w1 * w2 * Math.cos(t1 - t2));
+      const pot = -(M1 + M2) * G * L1 * Math.cos(t1) - M2 * G * L2 * Math.cos(t2);
+      return kin + pot - V_MIN;
+    }
+
+    // Angle difference wrapped to (-π, π]
+    function wrap(a) {
+      return a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+    }
+
+    function clampW(v) {
+      return Math.max(-MAX_W, Math.min(MAX_W, v));
+    }
+
+    /* Moves the held weight toward the pointer for this frame and works out
+       how fast the arms are turning, so letting go keeps that speed. */
+    function followPointer(dt) {
+      if (!aim || dt <= 0) return;
+      const k = Math.min(1, dt * 60 * 0.45); // light smoothing of the velocity estimate
+      if (grab === 1) {
+        const target = Math.atan2(aim.x, aim.y);
+        const newW = clampW(wrap(target - s[0]) / dt);
+        alpha1 = Math.max(-400, Math.min(400, (newW - s[2]) / dt)) * k;
+        s[2] += (newW - s[2]) * k;
+        return;
+      }
+      // Outer weight held: solve the two-link arm for the pointer position.
+      let x = aim.x, y = aim.y;
+      let dist = Math.hypot(x, y);
+      const lo = Math.abs(L1 - L2) + 1e-3, hi = L1 + L2 - 1e-3;
+      if (dist < lo || dist > hi) {
+        const c = Math.max(lo, Math.min(hi, dist)) / (dist || 1);
+        x *= c; y *= c; dist = Math.hypot(x, y);
+      }
+      const base = Math.atan2(x, y);
+      const off = Math.acos((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist));
+      // Two ways to bend the elbow: keep the one closest to the current pose.
+      const a = base + off, b = base - off;
+      const t1 = Math.abs(wrap(a - s[0])) < Math.abs(wrap(b - s[0])) ? a : b;
+      const t2 = Math.atan2(x - L1 * Math.sin(t1), y - L1 * Math.cos(t1));
+      const nw1 = clampW(wrap(t1 - s[0]) / dt), nw2 = clampW(wrap(t2 - s[1]) / dt);
+      s[2] += (nw1 - s[2]) * k;
+      s[3] += (nw2 - s[3]) * k;
+      s[0] = s[0] + wrap(t1 - s[0]);
+      s[1] = s[1] + wrap(t2 - s[1]);
+    }
+
+    function step(dt) {
+      followPointer(dt);
+      if (grab === 2) { simTime += dt; return; } // both angles set by the hand
+      let left = dt;
+      while (left > 1e-9) {
+        const hstep = Math.min(H, left);
+        rk4(hstep);
+        left -= hstep;
+      }
+      simTime += dt;
+    }
+
+    /* ---- drawing ---- */
     function size() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = canvas.clientWidth;
@@ -320,78 +429,190 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      focal = Math.min(w, h) * 1.25;
-      px = Math.max(3, Math.round(Math.min(w, h) / 120)); // size of one "pixel"
+      scale = (Math.min(w, h) * 0.46) / (L1 + L2); // pixels per metre
+      px0 = w / 2;
+      py0 = h / 2;
+      r1 = Math.max(9, scale * 0.085);
+      r2 = Math.max(10, scale * 0.095);
     }
 
-    function surface(x, z, t) {
-      const swellX = 1.9 - ((t * 0.32) % 3.8); // right -> left
-      const swell = 0.34 * Math.exp(-Math.pow((x - swellX) * 2.4, 2)) * (0.75 + 0.25 * Math.sin(z * 2.2 + t));
-      return 0.11 * Math.sin(x * 3.1 + t * 1.15) +
-             0.08 * Math.sin(z * 4.2 - t * 0.85 + x * 1.4) +
-             0.045 * Math.sin((x + z) * 7 - t * 1.9) +
-             swell;
+    function joints() {
+      const x1 = L1 * Math.sin(s[0]), y1 = L1 * Math.cos(s[0]);
+      return { x1: x1, y1: y1, x2: x1 + L2 * Math.sin(s[1]), y2: y1 + L2 * Math.cos(s[1]) };
     }
 
-    function frame(now) {
-      const t = (now - t0) / 1000;
-      tiltX += (aimX - tiltX) * 0.05;
-      tiltY += (aimY - tiltY) * 0.05;
-      const yaw = -0.55 + tiltX * 0.3;
-      const pitch = 0.62 + tiltY * 0.16;
-      const cy = Math.cos(yaw), sy = Math.sin(yaw);
-      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    function bob(x, y, r, held) {
+      const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+      g.addColorStop(0, "#f2fff6");
+      g.addColorStop(0.35, "#8fd8a5");
+      g.addColorStop(1, "#2f5a3c");
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.arc(x + 3, y + 5, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (held) {
+        ctx.strokeStyle = "rgba(216, 245, 224, 0.6)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
 
+    function draw() {
       ctx.clearRect(0, 0, w, h);
-      const pts = [];
-      for (let r = 0; r < ROWS; r++) {
-        const z = (r / (ROWS - 1)) * 2 - 1;
-        for (let c = 0; c < COLS; c++) {
-          const x = (c / (COLS - 1)) * 2 - 1;
-          const y = surface(x, z, t);
-          const X = x * 1.55, Z = z * 1.55;
-          const x1 = X * cy - Z * sy;
-          const z1 = X * sy + Z * cy;
-          const y2 = y * cp - z1 * sp;
-          const z2 = y * sp + z1 * cp;
-          const s = focal / (3.4 + z2);
-          pts.push({ x: w / 2 + x1 * s, y: h * 0.52 - y2 * s, d: z2, k: y });
-        }
-      }
-      pts.sort(function (a, b) { return b.d - a.d; }); // far first
+      const j = joints();
+      const X = function (m) { return px0 + m * scale; };
+      const Y = function (m) { return py0 + m * scale; };
 
-      for (const p of pts) {
-        const near = Math.max(0, Math.min(1, (1.6 - p.d) / 3.2));
-        const m = Math.max(0, Math.min(1, (p.k + 0.18) / 0.62));
-        const idx = Math.min(PALETTE.length - 1, Math.floor((m * 0.7 + near * 0.45) * PALETTE.length * 0.86));
-        const sz = near > 0.62 ? px + Math.round(px / 2) : px;
-        ctx.fillStyle = PALETTE[Math.max(0, idx)];
-        // snap to the pixel grid for the 8-bit look
-        ctx.fillRect(Math.round(p.x / px) * px, Math.round(p.y / px) * px, sz, sz);
+      // reach circle
+      ctx.strokeStyle = "rgba(143, 216, 165, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 7]);
+      ctx.beginPath();
+      ctx.arc(px0, py0, (L1 + L2) * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // trail of the outer weight, fading with age
+      const now = simTime;
+      trail.push({ x: j.x2, y: j.y2, t: now });
+      while (trail.length && now - trail[0].t > 2.6) trail.shift();
+      ctx.lineCap = "round";
+      ctx.lineWidth = 2;
+      for (let i = 1; i < trail.length; i++) {
+        const age = (now - trail[i].t) / 2.6;
+        ctx.strokeStyle = "rgba(143, 216, 165, " + (0.55 * (1 - age) * (1 - age)).toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.moveTo(X(trail[i - 1].x), Y(trail[i - 1].y));
+        ctx.lineTo(X(trail[i].x), Y(trail[i].y));
+        ctx.stroke();
       }
+
+      // rods
+      ctx.strokeStyle = "#5fa36f";
+      ctx.lineWidth = Math.max(3, scale * 0.028);
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(X(j.x1), Y(j.y1));
+      ctx.lineTo(X(j.x2), Y(j.y2));
+      ctx.stroke();
+
+      // pivot
+      ctx.fillStyle = "#172419";
+      ctx.fillRect(px0 - 22, py0 - 12, 44, 6);
+      ctx.fillStyle = "#3f7d52";
+      ctx.fillRect(px0 - 22, py0 - 14, 44, 3);
+      ctx.fillStyle = "#d8f5e0";
+      ctx.beginPath();
+      ctx.arc(px0, py0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      bob(X(j.x1), Y(j.y1), r1, grab === 1);
+      bob(X(j.x2), Y(j.y2), r2, grab === 2);
+      ctx.fillStyle = "#0b0f0c";
+      ctx.beginPath();
+      ctx.arc(X(j.x1), Y(j.y1), 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function readout(force) {
+      if (!force && simTime - lastReadout < 0.1) return;
+      lastReadout = simTime;
+      const deg = function (a) { return (wrap(a) * 180 / Math.PI).toFixed(1) + "°"; };
+      out1.textContent = deg(s[0]);
+      out2.textContent = deg(s[1]);
+      outE.textContent = energy().toFixed(2) + " J";
     }
 
     function loop(now) {
       raf = requestAnimationFrame(loop);
-      frame(now);
+      const dt = Math.min(1 / 30, Math.max(0, (now - lastNow) / 1000));
+      lastNow = now;
+      step(dt);
+      draw();
+      readout(false);
     }
 
     function update() {
-      const should = visible && !document.hidden && !REDUCED;
-      if (should && !running) { running = true; raf = requestAnimationFrame(loop); }
+      const should = visible && !document.hidden;
+      if (should && !running) {
+        running = true;
+        lastNow = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
       if (!should && running) { running = false; cancelAnimationFrame(raf); }
     }
 
+    /* ---- pointer ---- */
+    function toMetres(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left - px0) / scale, y: (e.clientY - r.top - py0) / scale };
+    }
+
+    function hit(p) {
+      const j = joints();
+      const d2 = Math.hypot(p.x - j.x2, p.y - j.y2) * scale;
+      const d1 = Math.hypot(p.x - j.x1, p.y - j.y1) * scale;
+      const reach = 30;
+      if (d2 < reach && d2 <= d1) return 2;
+      if (d1 < reach) return 1;
+      return 0;
+    }
+
+    hero.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || e.target.closest("a, button, input, textarea")) return;
+      const p = toMetres(e);
+      const which = hit(p);
+      if (!which) return;
+      e.preventDefault();
+      grab = which;
+      aim = p;
+      alpha1 = 0;
+      hero.setPointerCapture(e.pointerId);
+      hero.classList.add("toy-grabbing");
+      update();
+    });
+
+    hero.addEventListener("pointermove", function (e) {
+      const p = toMetres(e);
+      if (grab) { aim = p; return; }
+      if (e.pointerType === "mouse") {
+        const over = hit(p) && !e.target.closest("a, button");
+        hero.classList.toggle("toy-grab", !!over);
+      }
+    });
+
+    function release() {
+      if (!grab) return;
+      grab = 0;
+      aim = null;
+      alpha1 = 0;
+      hero.classList.remove("toy-grabbing");
+    }
+    hero.addEventListener("pointerup", release);
+    hero.addEventListener("pointercancel", release);
+    hero.addEventListener("lostpointercapture", release);
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        s = START.slice();
+        trail = [];
+        readout(true);
+        if (!running) draw();
+      });
+    }
+
     size();
-    if (REDUCED) frame(t0 + 2600); // one still frame
+    draw();
+    readout(true);
     box.classList.add("ready");
 
-    window.addEventListener("resize", function () { size(); if (!running) frame(performance.now()); });
-    window.addEventListener("pointermove", function (e) {
-      if (e.pointerType !== "mouse") return;
-      aimX = e.clientX / window.innerWidth - 0.5;
-      aimY = e.clientY / window.innerHeight - 0.5;
-    }, { passive: true });
+    window.addEventListener("resize", function () { size(); trail = []; if (!running) draw(); });
     document.addEventListener("visibilitychange", update);
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (entries) {
@@ -400,6 +621,86 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
       }).observe(box);
     }
     update();
+  })();
+
+  /* ---- 5b. Live GitHub panel -----------------------------------------------
+     Lists my most recently updated public repositories, straight from the
+     GitHub API (no key needed; 60 requests per hour per visitor, so the
+     answer is kept for 10 minutes). Add repo names to HIDE to leave them out. */
+  (function initActivity() {
+    const list = document.getElementById("activity-list");
+    if (!list) return;
+    const USER = "TheGreatWave21";
+    const HIDE = ["TheGreatWave21", "test"];
+    const SHOW = 4;
+    const KEY = "gh-activity-v1";
+    const MAX_AGE = 10 * 60 * 1000;
+
+    function ago(iso) {
+      const sec = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+      const steps = [[60, "second"], [60, "minute"], [24, "hour"], [7, "day"], [4.35, "week"], [12, "month"], [Infinity, "year"]];
+      let v = sec;
+      for (const [size, unit] of steps) {
+        if (v < size) {
+          const n = Math.floor(v);
+          if (unit === "second") return "just now";
+          return n + " " + unit + (n === 1 ? "" : "s") + " ago";
+        }
+        v /= size;
+      }
+      return "";
+    }
+
+    function render(repos) {
+      list.replaceChildren();
+      if (!repos.length) {
+        list.append(el("li", "activity-status", "No public activity yet."));
+        return;
+      }
+      repos.forEach(function (r, i) {
+        const li = el("li", "activity-item");
+        const a = el("a", "activity-link");
+        a.href = r.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        const top = el("span", "activity-top");
+        top.append(el("span", "activity-name", r.name));
+        const time = el("time", "activity-time", (i === 0 ? "latest · " : "") + "updated " + ago(r.pushed));
+        time.dateTime = r.pushed;
+        top.append(time);
+        a.append(top);
+        if (r.desc) a.append(el("span", "activity-desc", r.desc));
+        if (r.lang) a.append(el("span", "activity-lang", r.lang));
+        a.append(el("span", "sr-only", " (opens in a new tab)"));
+        li.append(a);
+        list.append(li);
+      });
+    }
+
+    function fail() {
+      list.replaceChildren(el("li", "activity-status", "Live activity couldn’t load right now. See all repositories on GitHub."));
+    }
+
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      if (cached && Date.now() - cached.t < MAX_AGE) { render(cached.repos); return; }
+    } catch (e) { /* storage unavailable: just fetch */ }
+
+    fetch("https://api.github.com/users/" + USER + "/repos?sort=pushed&per_page=20", {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+      .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+      .then(function (data) {
+        const repos = data
+          .filter(function (r) { return !r.fork && !r.archived && HIDE.indexOf(r.name) === -1; })
+          .slice(0, SHOW)
+          .map(function (r) {
+            return { name: r.name, url: r.html_url, desc: r.description || "", lang: r.language || "", pushed: r.pushed_at };
+          });
+        try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), repos: repos })); } catch (e) { /* ignore */ }
+        render(repos);
+      })
+      .catch(fail);
   })();
 
   /* ---- 6. Hidden commands -------------------------------------------------- */

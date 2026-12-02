@@ -2,14 +2,14 @@
    Kenan | Code & Circuits Guy
    Modern dark-green layout with an 8-bit layer: pixel font for headings,
    notched pixel borders, chunky press-down buttons, pixel icons, a pixel
-   wave, a block progress bar and a small pixel robot.
+   double pendulum, a live GitHub panel, a block progress bar and a small pixel robot.
 
    Sections:
      1. Tokens                  <- colours, fonts, pixel size
      2. Base
      3. Pixel borders (shared)
      4. Header + progress bar
-     5. Hero + wave
+     5. Hero + pendulum
      6. Sections + cards
      7. Focus areas + pixel icons
      8. Projects
@@ -297,7 +297,7 @@ kbd,
   background: repeating-linear-gradient(90deg, var(--accent-bright) 0 9px, transparent 9px 12px);
 }
 
-/* 5. Hero + wave ---------------------------------------------------------- */
+/* 5. Hero + pendulum ------------------------------------------------------ */
 .hero {
   position: relative;
   display: flex;
@@ -429,30 +429,99 @@ kbd,
   outline-offset: 6px;
 }
 
-/* Pixel wave on the right of the hero (drawn by script.js) */
-.wave {
+/* Live double pendulum on the right of the hero (simulated by script.js).
+   The hero itself listens for the pointer, so the weights can be grabbed
+   even where they swing behind the text. */
+.toy {
   position: absolute;
-  right: -70px;
+  right: -40px;
   top: 50%;
-  width: min(700px, 60%);
-  aspect-ratio: 1.15;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 48%);
+  margin: 0;
   transform: translateY(-50%);
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 68%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 68%, transparent 100%);
   opacity: 0;
   transition: opacity 1.2s var(--ease);
 }
 
-.wave.ready {
+.toy.ready {
   opacity: 1;
 }
 
-.wave canvas {
+/* soft glow behind the pendulum */
+.toy::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  z-index: -1;
+  background: radial-gradient(circle, rgba(63, 125, 82, 0.16), transparent 68%);
+  pointer-events: none;
+}
+
+.toy canvas {
   display: block;
   width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
+  aspect-ratio: 1;
+  touch-action: none; /* lets a finger drag the weights instead of scrolling */
+}
+
+.toy-panel {
+  margin-top: -6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.toy-hint {
+  margin: 0 0 6px;
+}
+
+.toy-hint span {
+  color: var(--mint);
+}
+
+.toy-readout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.toy-readout b {
+  display: inline-block;
+  min-width: 7ch;
+  color: var(--text);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.toy-reset {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 2px solid var(--border-hi);
+  background: var(--g1);
+  color: var(--mint);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toy-reset:hover {
+  background: var(--g3);
+}
+
+.hero.toy-grab {
+  cursor: grab;
+}
+
+.hero.toy-grabbing,
+.hero.toy-grabbing * {
+  cursor: grabbing !important;
+  user-select: none;
 }
 
 /* 6. Sections + cards ----------------------------------------------------- */
@@ -463,7 +532,8 @@ kbd,
 .section-index {
   display: inline-block;
   margin: 0 0 10px;
-  padding: 2px 8px;
+  margin-left: 6px;
+  padding: 1px 8px;
   background: var(--g3);
   color: var(--mint);
   font-family: var(--pixel);
@@ -667,6 +737,19 @@ kbd,
   font-size: 0.8rem;
 }
 
+/* an odd last card fills the whole row */
+.projects > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.projects-more {
+  margin: 26px 0 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 /* links inside a clickable card sit above the card link */
 .above {
   position: relative;
@@ -736,29 +819,302 @@ kbd,
   animation: blink 1.6s steps(1) infinite;
 }
 
+/* Live GitHub panel (filled by script.js) */
+.activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin: 44px 0 18px;
+}
+
+.activity-head .sub-title {
+  margin: 0;
+}
+
+.activity-head .sub-title::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  vertical-align: 0.1em;
+  background: var(--accent-bright);
+  animation: blink 1.6s steps(1) infinite;
+}
+
+.activity-all {
+  font-family: var(--pixel);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.activity-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-status {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+
+.activity-link {
+  --p: 3px;
+  --bc: var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 18px 20px;
+  background: rgba(17, 26, 20, 0.88);
+  box-shadow:
+    0 calc(-1 * var(--p)) 0 0 var(--bc),
+    0 var(--p) 0 0 var(--bc),
+    calc(-1 * var(--p)) 0 0 0 var(--bc),
+    var(--p) 0 0 0 var(--bc);
+  color: var(--text);
+  text-decoration: none;
+  transition: translate 0.12s steps(2), background-color 0.12s steps(2);
+}
+
+.activity-link:hover,
+.activity-link:focus-visible {
+  --bc: var(--border-hi);
+  background: var(--g2);
+  translate: 0 -3px;
+}
+
+.activity-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.activity-name {
+  overflow: hidden;
+  font-family: var(--pixel);
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-time {
+  flex: none;
+  color: var(--accent-bright);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+.activity-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.activity-lang {
+  margin-top: auto;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.activity-lang::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  background: var(--g6);
+}
+
+@media (max-width: 860px) {
+  .activity-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 .contact-card {
-  text-align: center;
-  padding: clamp(34px, 6vw, 64px) 24px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: center;
+  padding: clamp(32px, 5vw, 56px);
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(95, 163, 111, 0.16), transparent 65%),
+    radial-gradient(ellipse at 0% 0%, rgba(95, 163, 111, 0.18), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(143, 216, 165, 0.06), transparent 55%),
     rgba(17, 26, 20, 0.88);
 }
 
+.contact-copy .eyebrow {
+  margin-bottom: 14px;
+}
+
 .contact-title {
-  margin: 0 0 10px;
+  margin: 0 0 16px;
   font-family: var(--pixel);
-  font-size: clamp(2rem, 4.6vw, 3.4rem);
+  font-size: clamp(2.2rem, 4.4vw, 3.4rem);
   font-weight: 600;
-  line-height: 1.08;
+  line-height: 1.05;
   text-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
 }
 
-.contact-card .links {
-  justify-content: center;
-  margin-top: 26px;
+.contact-text {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--muted);
 }
 
-/* Pixel robot */
+.contact-card .links {
+  margin-top: 28px;
+}
+
+/* Terminal window with the contact links */
+.term {
+  --p: 3px;
+  --bc: var(--border-hi);
+  position: relative;
+  min-width: 0;
+  margin-top: 44px; /* room for the robot sitting on top */
+  background: var(--g0);
+  box-shadow:
+    0 calc(-1 * var(--p)) 0 0 var(--bc),
+    0 var(--p) 0 0 var(--bc),
+    calc(-1 * var(--p)) 0 0 0 var(--bc),
+    var(--p) 0 0 0 var(--bc),
+    10px 12px 0 0 rgba(0, 0, 0, 0.35);
+}
+
+.term-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--g2);
+  border-bottom: 3px solid var(--border-hi);
+}
+
+.term-bar span {
+  width: 9px;
+  height: 9px;
+  background: var(--g4);
+}
+
+.term-bar span:first-child {
+  background: var(--g6);
+}
+
+.term-bar p {
+  margin: 0 0 0 10px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.term-body {
+  padding: 18px 18px 20px;
+  font-family: var(--mono);
+  font-size: 0.92rem;
+}
+
+.term-cmd {
+  margin: 0;
+  color: var(--text);
+}
+
+.term-cmd span {
+  color: var(--accent-bright);
+}
+
+.term-links {
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.term-links a {
+  display: flex;
+  gap: 12px;
+  padding: 7px 10px;
+  margin: 0 -10px;
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color 0.12s steps(2);
+}
+
+.term-links a::before {
+  content: ">";
+  color: var(--g4);
+}
+
+.term-key {
+  min-width: 8ch;
+  color: var(--mint);
+}
+
+.term-val {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.term-links a:hover,
+.term-links a:focus-visible {
+  background: var(--g3);
+}
+
+.term-links a:hover::before,
+.term-links a:focus-visible::before {
+  color: var(--mint);
+}
+
+.term-links a:hover .term-val,
+.term-links a:focus-visible .term-val {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+
+.term-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.05em;
+  vertical-align: -0.15em;
+  background: var(--mint);
+  animation: blink 1s steps(1) infinite;
+}
+
+@media (max-width: 860px) {
+  .contact-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pixel robot, sitting on the terminal's top edge */
+.term .mascot {
+  position: absolute;
+  right: 22px;
+  bottom: calc(100% + 3px);
+  margin: 0;
+}
+
+.term .sprite svg {
+  width: 52px;
+}
+
 .mascot {
   position: relative;
   display: inline-flex;
@@ -980,7 +1336,7 @@ kbd {
 .konami .accent,
 .konami .btn-primary,
 .konami .brand-mark,
-.konami .wave,
+.konami .toy,
 .konami .sprite {
   animation: hue 1.2s steps(12) infinite;
 }
@@ -1020,11 +1376,20 @@ kbd {
 
 /* 12. Small screens + reduced motion -------------------------------------- */
 @media (max-width: 860px) {
-  .wave,
-  .wave.ready {
-    width: 75%;
-    right: -22%;
-    opacity: 0.55;
+  .hero {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .toy {
+    position: relative;
+    right: auto;
+    top: auto;
+    order: 2;
+    width: min(100%, 440px);
+    margin: 32px auto 0;
+    transform: none;
   }
 
   .projects {
@@ -1062,17 +1427,12 @@ kbd {
     padding: 40px 0 48px;
   }
 
-  .wave,
-  .wave.ready {
-    position: relative;
-    right: auto;
-    top: auto;
-    order: 2;
-    width: calc(100% + 32px);
-    margin: 18px -16px -20px;
-    aspect-ratio: 1.9;
-    transform: none;
-    opacity: 1;
+  .toy {
+    margin-top: 24px;
+  }
+
+  .toy-readout {
+    gap: 4px 12px;
   }
 
   .section {
