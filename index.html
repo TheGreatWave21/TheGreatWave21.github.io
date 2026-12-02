@@ -28,8 +28,8 @@
        Without JS everything is simply visible. -->
   <script>document.documentElement.classList.add("js");</script>
 
-  <link rel="stylesheet" href="style.css?v=13" />
-  <script src="script.js?v=9" defer></script>
+  <link rel="stylesheet" href="style.css?v=21" />
+  <script src="script.js?v=19" defer></script>
 </head>
 
 <body>
@@ -231,6 +231,18 @@
           <li class="activity-status">Loading live activity…</li>
         </ul>
       </div>
+
+      <!-- Live chess panel: filled by script.js with my Lichess ratings. -->
+      <div class="activity chess reveal" id="chess">
+        <div class="activity-head">
+          <h3 class="sub-title">Chess on Lichess</h3>
+          <a class="activity-all" href="https://lichess.org/@/Schildie" target="_blank" rel="noopener noreferrer">@Schildie<span class="sr-only"> on Lichess (opens in a new tab)</span></a>
+        </div>
+        <ul class="chess-stats" id="chess-stats" aria-live="polite">
+          <li class="activity-status">Loading live ratings…</li>
+        </ul>
+        <p class="chess-meta" id="chess-meta"></p>
+      </div>
     </section>
 
     <!-- ====================================================================
@@ -249,11 +261,11 @@
 
         <!-- Small terminal window with the contact links -->
         <div class="term">
-          <!-- Pixel robot sitting on the terminal: opens the Bug Hop mini-game (shown by script.js) -->
+          <!-- Pixel cat sitting on the terminal: opens the Schrödinger’s Cat game (shown by script.js) -->
           <button class="mascot" id="mascot" type="button" hidden>
-            <span class="bubble" aria-hidden="true">psst… wanna play?</span>
+            <span class="bubble" aria-hidden="true">meow… wanna play?</span>
             <span class="sprite" id="mascot-sprite" aria-hidden="true"></span>
-            <span class="sr-only">Play Bug Hop, a tiny mini-game</span>
+            <span class="sr-only">Play Schrödinger’s Cat, a tiny quantum game</span>
           </button>
           <div class="term-bar" aria-hidden="true">
             <span></span><span></span><span></span>
@@ -265,6 +277,7 @@
               <li><a href="https://www.linkedin.com/in/kenan-busch-barcona-systems/" target="_blank" rel="noopener noreferrer"><span class="term-key">linkedin</span><span class="term-val">kenan-busch</span><span class="sr-only"> (opens in a new tab)</span></a></li>
               <li><a href="https://github.com/TheGreatWave21" target="_blank" rel="noopener noreferrer"><span class="term-key">github</span><span class="term-val">TheGreatWave21</span><span class="sr-only"> (opens in a new tab)</span></a></li>
               <li><a href="https://barconasystems.de" target="_blank" rel="noopener noreferrer"><span class="term-key">company</span><span class="term-val">barconasystems.de</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+              <li><a href="https://lichess.org/@/Schildie" target="_blank" rel="noopener noreferrer"><span class="term-key">lichess</span><span class="term-val">Schildie</span><span class="sr-only"> (opens in a new tab)</span></a></li>
             </ul>
             <p class="term-cmd" aria-hidden="true"><span>$</span> <i class="term-cursor"></i></p>
           </div>

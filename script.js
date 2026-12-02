@@ -5,13 +5,13 @@
      1. Header: background on scroll, current-section marker, progress bar
      2. Step-in entrance for content as it scrolls into view
      3. Soft spotlight on project cards that follows the pointer
-     4. Pixel icons + the pixel robot (drawn from small bitmaps below)
-     5. A live double pendulum in the hero, and a live GitHub panel
+     4. Pixel icons + the pixel cat (drawn from small bitmaps below)
+     5. A live double pendulum in the hero, plus live GitHub and Lichess panels
      6. Hidden commands: type a word anywhere on the page
           whoami · sudo · coffee · quote · wave · matrix · warp · play
         plus the Konami code (up up down down left right left right b a)
      7. Screensaver after 90 s without input (or type "warp")
-     8. Bug Hop: a tiny game (click the robot or type "play")
+     8. Schrödinger’s Cat: a tiny quantum game (click the cat or type "play")
    ========================================================================== */
 "use strict";
 
@@ -103,50 +103,114 @@ const ICONS = {
   ],
 };
 
-/* The robot ("Bit"), an original sprite. Colours by letter: ROBOT_COLORS. */
-const ROBOT = [
-  "......rr......",
-  "......kk......",
-  "..kkkkkkkkkk..",
-  ".kmmmmmmmmmmk.",
-  ".kmllllllllgk.",
-  ".kmlwwllwwlgk.",
-  ".kmlwellwelgk.",
-  ".kmllllllllgk.",
-  ".kmllkkkkllgk.",
-  ".kggggggggggk.",
-  "..kkkkkkkkkk..",
-  "...kmllllgk...",
-  "..kkmlrrlgkk..",
-  "...kmllllgk...",
-  "...kkkkkkkk...",
-  "...kk....kk...",
+/* The ginger cat sitting on top of the contact box (an original sprite). */
+const CAT_SIT = [
+  "..........................",
+  ".....kk........kk.........",
+  "....kbbk......kbbk........",
+  "....kbpbkkkkkkbpbk........",
+  "....kbppbbbbbbppbk........",
+  "....kbbbbbbbbbbbbk........",
+  "....kbbbbbbbbbbbbk........",
+  "....kbbbbbbbbbbbbk........",
+  "....kbbeebbbbeebbk........",
+  "..wwwbbbbbbbbbbbbwww......",
+  "....kbbbbbnnbbbbbk........",
+  "..wwwbbbbbbbbbbbbwww.kk...",
+  "....kbbbbbbbbbbbbk..kbbk..",
+  "...kbbbbbbbbbbbbbbk.kbbk..",
+  "...kssbbbbbbbbbbssk..kbbk.",
+  "..kbbbbbbbbbbbbbbbbk.kbbk.",
+  "..kbssbbkbbbbkbbssbk.kbbk.",
+  "..kbbbbbkbbbbkbbbbbk.kbk..",
+  "...kbbbbkbbbbkbbbbkkkbbk..",
+  "....kbbbkbbbbkbbbbbbbbk...",
+  ".....kkbkbbbbkbkkkkbbk....",
+  ".......kkkkkkkk....kk.....",
 ];
-const ROBOT_BLINK_ROWS = { 5: ".kmllllllllgk.", 6: ".kmlkkllkklgk." };
-const ROBOT_STEP_ROW = { 15: "....kk..kk...." };
-const ROBOT_COLORS = {
-  k: "#06110a", m: "#d8f5e0", l: "#8fd8a5", g: "#5fa36f",
-  w: "#ffffff", e: "#0b0f0c", r: "#f0876a",
-};
+/* Blinking: the line eyes close for a moment. */
+const CAT_SIT_BLINK_ROWS = { 8: "....kbbbbbbbbbbbbk........" };
+const CAT_SIT_COLORS = {          // a ginger cat
+  k: "#06110a", b: "#f2a65e", s: "#d4782f", p: "#ffd1da",
+  e: "#06110a", n: "#e0607a", w: "#d8f5e0",
+}
 
-/* A bug for the game (two walking frames) */
-const BUG = [
-  "k......k",
-  ".k.kk.k.",
-  "..krrk..",
-  ".krrrrk.",
-  "kkrrrrkk",
-  ".k.kk.k.",
+/* Game sprites (originals). The running ginger cat, two frames. */
+const RUN_CAT = [[
+  "..k............k...kk...",
+  ".kbk..........kbkkkbbk..",
+  "kbbk.........kbpbbbbpk..",
+  "kbbk.........kbbbbbbbk..",
+  "kbbk....kkkkkkbbbbbbbbk.",
+  "kbbk.kkkbbbbbbbbbbeebbk.",
+  ".kbbkbbbsbbsbbsbbbbbbbk.",
+  "..kbbbbbsbbsbbsbbbbbbnk.",
+  "...kbbbbbbbbbbbbbbbbbk..",
+  "...kbbbbbbbbbbbbbbbbk...",
+  "....kbbbbbbbbbbbkkkk....",
+  "...kbbbbbbbbbbbbk.......",
+  "...kbbkkkkkkkkkbbk......",
+  "..kbbk........kbbk......",
+  "...kk..........kk.......",
+], [
+  "..k............k...kk...",
+  ".kbk..........kbkkkbbk..",
+  "kbbk.........kbpbbbbpk..",
+  "kbbk.........kbbbbbbbk..",
+  "kbbk....kkkkkkbbbbbbbbk.",
+  "kbbk.kkkbbbbbbbbbbeebbk.",
+  ".kbbkbbbsbbsbbsbbbbbbbk.",
+  "..kbbbbbsbbsbbsbbbbbbnk.",
+  "...kbbbbbbbbbbbbbbbbbk..",
+  "...kbbbbbbbbbbbbbbbbk...",
+  "....kbbbbbbbbbbbkkkk....",
+  ".....kkbbbbbbbkk........",
+  "......kbbkkkbbk.........",
+  ".......kbbkkbbk.........",
+  "........kk..kk..........",
+]];
+const RUN_CAT_COLORS = {
+  k: "#06110a", b: "#f2a65e", s: "#d4782f", p: "#ffd1da", e: "#06110a", n: "#e0607a",
+};
+/* The lab: a poison flask, a Geiger counter and a fish. */
+const FLASK = [
+  "...kkk...",
+  "...kck...",
+  "...kck...",
+  "..kkgkk..",
+  "..kgggk..",
+  ".kgggggk.",
+  "kgvvvvvgk",
+  "kvvhvvvvk",
+  "kvvvvvvvk",
+  "kvvvvvhvk",
+  ".kvvvvvk.",
+  "..kkkkk..",
 ];
-const BUG_STEP = [
-  "k......k",
-  ".k.kk.k.",
-  "..krrk..",
-  ".krrrrk.",
-  "kkrrrrkk",
-  "k..kk..k",
+const GEIGER = [
+  "..........k.",
+  ".........kk.",
+  "kkkkkkkkkk..",
+  "kyyyyyyyyk..",
+  "kykkkkkkyk..",
+  "kykwwwrwyk..",
+  "kykwwrwwyk..",
+  "kykkkkkkyk..",
+  "kyyyyyyyyk..",
+  "kyykyykyyk..",
+  "kkkkkkkkkk..",
 ];
-const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
+const FISH = [
+  "..kkkk..k.",
+  ".kffffkkfk",
+  "kfeffffffk",
+  ".kffffkkfk",
+  "..kkkk..k.",
+];
+const LAB_COLORS = {
+  k: "#06110a", c: "#8a5a3c", g: "#9aa3b0", v: "#7cfc5a", h: "#e8ffe0",
+  y: "#f2c94c", w: "#e8eee9", r: "#e0607a", f: "#8fd3ff", e: "#06110a",
+};
 
 (function () {
   const IDLE_MS = 90000;   // screensaver delay
@@ -267,7 +331,7 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
     });
   });
 
-  /* ---- 4. Pixel icons + robot --------------------------------------------- */
+  /* ---- 4. Pixel icons + cat ----------------------------------------------- */
   document.querySelectorAll(".picon[data-icon]").forEach(function (slot) {
     const bitmap = ICONS[slot.dataset.icon];
     if (bitmap) slot.append(pixelSVG(bitmap));
@@ -276,13 +340,13 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
   const mascot = document.getElementById("mascot");
   const sprite = document.getElementById("mascot-sprite");
   if (mascot && sprite) {
-    const open = pixelSVG(ROBOT, ROBOT_COLORS);
-    const shut = pixelSVG(withRows(ROBOT, ROBOT_BLINK_ROWS), ROBOT_COLORS);
+    const open = pixelSVG(CAT_SIT, CAT_SIT_COLORS);
+    const shut = pixelSVG(withRows(CAT_SIT, CAT_SIT_BLINK_ROWS), CAT_SIT_COLORS);
     open.classList.add("open-frame");
     shut.classList.add("blink-frame");
     sprite.append(open, shut);
     mascot.hidden = false;
-    mascot.addEventListener("click", function () { bugHop(mascot); });
+    mascot.addEventListener("click", function () { schrodinger(mascot); });
     if (!REDUCED) {
       (function blink() {
         setTimeout(function () {
@@ -703,6 +767,80 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
       .catch(fail);
   })();
 
+  /* ---- 5c. Live chess panel -------------------------------------------------
+     My Lichess ratings, straight from the public Lichess API (no key needed).
+     The answer is kept for 10 minutes. Change MODES to show other game types. */
+  (function initChess() {
+    const list = document.getElementById("chess-stats");
+    const meta = document.getElementById("chess-meta");
+    if (!list) return;
+    const USER = "Schildie";
+    const PROFILE = "https://lichess.org/@/" + USER;
+    const MODES = [
+      ["bullet", "Bullet"],
+      ["blitz", "Blitz"],
+      ["rapid", "Rapid"],
+      ["puzzle", "Puzzles"],
+    ];
+    const KEY = "lichess-v1";
+    const MAX_AGE = 10 * 60 * 1000;
+    const fmt = function (n) { return Number(n).toLocaleString("en-US"); };
+
+    function render(d) {
+      list.replaceChildren();
+      MODES.forEach(function (m) {
+        const p = d.perfs[m[0]];
+        if (!p) return;
+        const li = el("li", "chess-stat");
+        const a = el("a", "chess-link");
+        a.href = m[0] === "puzzle" ? PROFILE : PROFILE + "/perf/" + m[0];
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.append(el("span", "chess-mode", m[1]));
+        const r = el("span", "chess-rating", String(p.rating) + (p.prov ? "?" : ""));
+        if (p.prov) r.title = "Provisional rating: not enough recent games yet";
+        a.append(r);
+        const sub = el("span", "chess-sub", fmt(p.games) + (m[0] === "puzzle" ? " puzzles" : " games"));
+        if (p.prog) {
+          const up = p.prog > 0;
+          const t = el("span", "chess-trend " + (up ? "up" : "down"), (up ? "▲ " : "▼ ") + Math.abs(p.prog));
+          t.title = "Rating change over the last 12 games";
+          sub.append(" ", t);
+        }
+        a.append(sub);
+        a.append(el("span", "sr-only", " (opens in a new tab)"));
+        li.append(a);
+        list.append(li);
+      });
+      if (meta && d.count) {
+        const hours = Math.round((d.playTime ? d.playTime.total : 0) / 3600);
+        meta.textContent = fmt(d.count.all) + " games played · " + fmt(d.count.win) + " wins" +
+          (hours ? " · " + fmt(hours) + " hours at the board" : "");
+      }
+    }
+
+    function fail() {
+      list.replaceChildren(el("li", "activity-status", "Live ratings couldn’t load right now. See the profile on Lichess."));
+    }
+
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      if (cached && Date.now() - cached.t < MAX_AGE) { render(cached.d); return; }
+    } catch (e) { /* storage unavailable: just fetch */ }
+
+    fetch("https://lichess.org/api/user/" + USER, { headers: { Accept: "application/json" } })
+      .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+      .then(function (j) {
+        if (j.disabled || !j.perfs) throw new Error("unavailable");
+        // keep only what the panel shows
+        const d = { perfs: {}, count: j.count, playTime: j.playTime };
+        MODES.forEach(function (m) { if (j.perfs[m[0]]) d.perfs[m[0]] = j.perfs[m[0]]; });
+        try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* ignore */ }
+        render(d);
+      })
+      .catch(fail);
+  })();
+
   /* ---- 6. Hidden commands -------------------------------------------------- */
   let toastTimer = 0;
   function toast(label, text, art) {
@@ -722,7 +860,7 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
     wave: function () { toast("wave", MESSAGES.wave.text, MESSAGES.wave.art); },
     matrix: function () { matrix(); },
     warp: function () { screensaver(); },
-    play: function () { bugHop(null); },
+    play: function () { schrodinger(null); },
   };
 
   let typed = "";
@@ -919,167 +1057,570 @@ const BUG_COLORS = { k: "#f0876a", r: "#9c3d2a" };
     }, { extra: label });
   }
 
-  /* ---- 8. Bug Hop -----------------------------------------------------------
-     A tiny endless runner: the robot jumps over bugs. Space / up / W / tap to
-     jump, Esc or the Quit button to leave. Drawn on a 320x180 buffer and
-     scaled up with crisp pixels.                                           */
-  function bugHop(opener) {
+  /* ---- 8. Schrödinger's Cat ------------------------------------------------
+     A tiny quantum game (click the cat or type "play").
+
+     The cat is a quantum state spread over three lanes |0⟩ |1⟩ |2⟩:
+       ψ = (ψ0, ψ1, ψ2), complex amplitudes; |ψn|² is the chance to find it there.
+     It evolves by the real Schrödinger equation (ħ = 1), integrated with RK4:
+       i dψ/dt = Hψ,   H = −J (|0⟩⟨1| + |1⟩⟨2| + h.c.) + F·(n − 1)
+     J lets the cat hop between neighbouring lanes: from an edge lane it
+     reaches the other edge in exactly π/(√2·J) = 1.6 s. Holding TILT sets F;
+     when F ≫ J the cat stays put (Wannier–Stark localisation).
+     OBSERVE collapses ψ at random with the Born rule. Flasks, Geiger counters
+     and fish are measurements of their lanes too: if the cat is found next
+     to a hazard the round ends; if not, ψ is projected onto the other lanes
+     and renormalised (the idea behind the Elitzur–Vaidman bomb test).
+     Keys: Space observe · ↑/W and ↓/S tilt · T tutorial · Esc quit.          */
+  function schrodinger(opener) {
     if (overlay) return;
-    const VW = 320, VH = 180, GROUND = 148;
+    const VW = 320, VH = 180;
+    const LANE_Y = [72, 110, 148];             // floor line of each lane (buffer px)
+    const PANEL = 66;                          // width of the readout panel (buffer px)
+    const CAT_X = 104;                         // where the cat runs (buffer px)
+    const J = Math.PI / (1.6 * Math.SQRT2);    // hopping: edge-to-edge in 1.6 s
+    const F_TILT = 8;                          // tilt strength (F ≫ J)
+    const STEP = 1 / 240;                      // integration step, s
+    const COOLDOWN = 1.0;                      // seconds between observations
+    const MONO = 'ui-monospace, "Cascadia Code", Consolas, monospace';
+    const SANS = 'Inter, "Segoe UI", system-ui, sans-serif';
+    const PIXEL = '"Pixelify Sans", ui-monospace, monospace';
+    const FACTS = [
+      "Elitzur–Vaidman (1993): a measurement can tell you something without touching it. A flask that ‘misses’ still collapses ψ onto the other lanes.",
+      "The cat moved by the Schrödinger equation with lane hopping J. From an edge lane it reaches the other edge after exactly π/(√2·J) = 1.6 s.",
+      "Tilting adds a potential slope F. When F is much larger than J, the cat stays in its lane: Wannier–Stark localisation.",
+      "Probabilities are |ψ|². The amplitudes are complex numbers; their phase (the little dials) decides how the lanes interfere.",
+      "Observing very often freezes a quantum system in place: the quantum Zeno effect. That’s why OBSERVE has a cooldown here.",
+      "Schrödinger (1935) invented his cat to show how strange superposition would look at everyday scale.",
+    ];
+
     const buf = document.createElement("canvas");
     buf.width = VW;
     buf.height = VH;
     const b = buf.getContext("2d");
+    b.imageSmoothingEnabled = false;
+    const catA = pixelCanvas(RUN_CAT[0], RUN_CAT_COLORS);
+    const catB = pixelCanvas(RUN_CAT[1], RUN_CAT_COLORS);
+    const SPRITES = {
+      flask: pixelCanvas(FLASK, LAB_COLORS),
+      geiger: pixelCanvas(GEIGER, LAB_COLORS),
+      fish: pixelCanvas(FISH, LAB_COLORS),
+    };
+    const NAMES = { flask: "Poison flask", geiger: "Geiger counter", fish: "Fish" };
 
-    const robotA = pixelCanvas(ROBOT, ROBOT_COLORS);
-    const robotB = pixelCanvas(withRows(ROBOT, ROBOT_STEP_ROW), ROBOT_COLORS);
-    const bugA = pixelCanvas(BUG, BUG_COLORS);
-    const bugB = pixelCanvas(BUG_STEP, BUG_COLORS);
+    let best = 0, tutDone = false;
+    try {
+      best = Number(localStorage.getItem("schrodinger.best")) || 0;
+      tutDone = localStorage.getItem("schrodinger.tutorial") === "1";
+    } catch (e) { /* storage blocked */ }
 
-    let best = 0;
-    try { best = Number(localStorage.getItem("bughop.best")) || 0; } catch (e) { best = 0; }
+    const S = {
+      mode: "title",            // title · tut · play · over
+      tutStep: 0, tutT: 0, tiltHeld: 0,
+      re: [0, 1, 0], im: [0, 0, 0],
+      t: 0, cool: 0, F: 0,
+      things: [], speed: 55, spawn: 1.5, dist: 0, fish: 0,
+      msg: "", msgT: 0, flash: 0,
+      over: null, fact: "",
+      up: false, down: false,
+      anim: 0, ground: 0,
+    };
 
-    const S = { state: "ready", y: 0, vy: 0, bugs: [], speed: 95, spawn: 1, score: 0, last: 0, ground: 0, stars: [] };
-    for (let i = 0; i < 46; i++) S.stars.push({ x: Math.random() * VW, y: Math.random() * 110, big: Math.random() < 0.2 });
+    /* ---- quantum state ---- */
+    function prob() {
+      return [0, 1, 2].map(function (i) { return S.re[i] * S.re[i] + S.im[i] * S.im[i]; });
+    }
+    function normalise() {
+      const n = Math.sqrt(prob().reduce(function (a, p) { return a + p; }, 0)) || 1;
+      for (let i = 0; i < 3; i++) { S.re[i] /= n; S.im[i] /= n; }
+    }
+    function collapse(k) {
+      S.re = [0, 0, 0]; S.im = [0, 0, 0]; S.re[k] = 1;
+      S.flash = 0.35;
+    }
+    // dψ/dt = −iHψ, split into real and imaginary parts
+    function deriv(re, im, F) {
+      const V = [-F, 0, F];
+      const hr = [V[0] * re[0] - J * re[1], -J * re[0] + V[1] * re[1] - J * re[2], -J * re[1] + V[2] * re[2]];
+      const hi = [V[0] * im[0] - J * im[1], -J * im[0] + V[1] * im[1] - J * im[2], -J * im[1] + V[2] * im[2]];
+      return [hi, hr.map(function (x) { return -x; })];
+    }
+    function evolve(dt) {
+      let left = dt;
+      while (left > 1e-9) {
+        const h = Math.min(STEP, left);
+        const r = S.re, m = S.im, F = S.F;
+        const add = function (a, d, s) { return a.map(function (x, i) { return x + d[i] * s; }); };
+        const k1 = deriv(r, m, F);
+        const k2 = deriv(add(r, k1[0], h / 2), add(m, k1[1], h / 2), F);
+        const k3 = deriv(add(r, k2[0], h / 2), add(m, k2[1], h / 2), F);
+        const k4 = deriv(add(r, k3[0], h), add(m, k3[1], h), F);
+        S.re = r.map(function (x, i) { return x + (k1[0][i] + 2 * k2[0][i] + 2 * k3[0][i] + k4[0][i]) * h / 6; });
+        S.im = m.map(function (x, i) { return x + (k1[1][i] + 2 * k2[1][i] + 2 * k3[1][i] + k4[1][i]) * h / 6; });
+        left -= h;
+      }
+      normalise();
+      S.t += dt;
+    }
+    // Born rule: pick one lane of `lanes`, weighted by |ψ|²
+    function pick(lanes) {
+      const P = prob();
+      const total = lanes.reduce(function (a, i) { return a + P[i]; }, 0);
+      let r = Math.random() * total;
+      for (const i of lanes) { r -= P[i]; if (r <= 0) return i; }
+      return lanes[lanes.length - 1];
+    }
+    const pct = function (p) { return (p * 100).toFixed(1) + "%"; };
+    const ket = function (lanes) { return lanes.map(function (i) { return "|" + i + "⟩"; }).join(""); };
+    function say(text) { S.msg = text; S.msgT = 3.2; }
 
-    function start() {
-      S.state = "play";
-      S.y = 0; S.vy = 0; S.bugs = []; S.speed = 95; S.spawn = 0.9; S.score = 0;
+    function observe() {
+      if (S.mode === "title") { begin(tutDone ? "play" : "tut"); return; }
+      if (S.mode === "over") { begin("play"); return; }
+      if (S.mode === "tut" && S.tutStep === TUT.length - 1) { finishTut(); return; }
+      if (S.cool > 0) return;
+      const P = prob();
+      const k = pick([0, 1, 2]);
+      collapse(k);
+      S.cool = COOLDOWN;
+      say("Observed: the cat is in |" + k + "⟩ (P was " + pct(P[k]) + ")");
+      if (S.mode === "tut" && S.tutStep === 0 && S.tutT > 0.8) nextTut();
     }
 
-    function jump() {
-      if (S.state !== "play") { start(); return; }
-      if (S.y === 0) S.vy = 240;
+    // A flask, counter or fish reaches the cat: it measures its lanes.
+    function measure(th) {
+      const P = prob();
+      const p = th.lanes.reduce(function (a, i) { return a + P[i]; }, 0);
+      if (Math.random() < p) {
+        const k = pick(th.lanes);
+        collapse(k);
+        if (th.kind === "fish") {
+          S.fish++;
+          say("Fish caught in |" + k + "⟩ (P = " + pct(p) + "): ψ collapsed there. +25");
+          if (S.mode === "tut") S.tutOk = S.tutT; // fish step: move on shortly
+        } else if (S.mode === "tut") {
+          S.fails++;
+          say("Caught! The cat was in the middle (P was " + pct(p) + "). No problem, try again.");
+          S.things.push({ x: VW + 20, kind: "flask", lanes: [1], done: false });
+        } else {
+          gameOver(th, k, p);
+        }
+        return;
+      }
+      th.lanes.forEach(function (i) { S.re[i] = 0; S.im[i] = 0; });
+      normalise();
+      if (th.kind === "fish") {
+        say("Missed: the cat wasn’t in " + ket(th.lanes) + " (P was " + pct(p) + "). Fish can be lucky too.");
+        if (S.mode === "tut") S.tutOk = S.tutT;
+      }
+      else {
+        say(NAMES[th.kind] + " measured " + ket(th.lanes) + ": empty (P = " + pct(p) + "). ψ renormalised.");
+        if (S.mode === "tut" && S.tutStep === 3) { say("Safe! The flask found the middle lane empty."); S.tutOk = S.tutT; }
+      }
+    }
+
+    function gameOver(th, k, p) {
+      S.mode = "over";
+      const score = Math.floor(S.dist) + S.fish * 25;
+      if (score > best) {
+        best = score;
+        try { localStorage.setItem("schrodinger.best", String(best)); } catch (e) { /* storage blocked */ }
+      }
+      S.over = { score: score, text: "Found in |" + k + "⟩ next to the " + NAMES[th.kind].toLowerCase() + " (P was " + pct(p) + ")" };
+      S.fact = FACTS[Math.floor(Math.random() * FACTS.length)];
+    }
+
+    function begin(mode) {
+      S.mode = mode;
+      S.re = [0, 1, 0]; S.im = [0, 0, 0];
+      S.t = 0; S.cool = 0; S.things = []; S.dist = 0; S.fish = 0;
+      S.speed = mode === "tut" ? 32 : 55; S.spawn = 1.4;
+      S.tutStep = 0; S.tutT = 0; S.tiltHeld = 0; S.tutOk = -1; S.fails = 0; S.msg = "";
+      if (mode === "tut") goTut(0);
+    }
+
+    /* ---- tutorial: one idea per step, in plain words ----
+       Each step: a title, two short lines, a goal (what to do now), what to
+       highlight, and optionally what happens when it starts.              */
+    const TUT = [
+      { title: "Meet your cat",
+        lines: ["Right now it is in all 3 lanes at the same time.", "The brighter a cat, the more likely it is really there."],
+        goal: "Press OBSERVE to look at it.", glow: ["observe", "panel"],
+        enter: function () { const a = 1 / Math.sqrt(3); S.re = [a, a, a]; S.im = [0, 0, 0]; } },
+      { title: "You looked!",
+        lines: ["Looking makes the cat pick ONE lane, by chance.", "A lane with a bigger % had a bigger chance."],
+        goal: "", glow: ["panel"], auto: 4 },
+      { title: "It spreads out again",
+        lines: ["When nobody looks, the cat flows across the lanes:", "top → middle → bottom → back, every 3.2 seconds."],
+        goal: "Just watch the % numbers for a moment.", glow: ["panel"], auto: 7,
+        enter: function () { collapse(0); say("Let’s start it in the top lane."); } },
+      { title: "Danger: a poison flask!",
+        lines: ["It checks the MIDDLE lane when it reaches the cat.", "If the cat is there, it’s caught. Keep the middle % low."],
+        goal: "Tip: press OBSERVE just before it arrives.", glow: ["lane1", "observe"],
+        enter: function () { S.things = [{ x: VW + 20, kind: "flask", lanes: [1], done: false }]; } },
+      { title: "Stay where you are",
+        lines: ["Holding TILT keeps the cat in its lane.", "Use it when the cat is in a safe lane."],
+        goal: "Hold TILT ▲ or ▼ for 2 seconds.", glow: ["tilt"] },
+      { title: "Fish = points",
+        lines: ["A fish checks its lane too, but that’s good news:", "if the cat is there, it eats the fish (+25 points)."],
+        goal: "Try to catch this one.", glow: ["observe"],
+        enter: function () {
+          const P = prob();
+          const lane = P.indexOf(Math.max.apply(null, P));
+          S.things = [{ x: VW + 20, kind: "fish", lanes: [lane], done: false }];
+        } },
+      { title: "You’re ready!",
+        lines: ["OBSERVE: the cat picks one lane.   TILT: it stays there.", "Flasks and counters check their lane: don’t be there."],
+        goal: "Press OBSERVE to start the real run.", glow: ["observe"] },
+    ];
+    function goTut(n) {
+      S.tutStep = n;
+      S.tutT = 0;
+      S.tiltHeld = 0;
+      if (TUT[n].enter) TUT[n].enter();
+    }
+    function nextTut() {
+      if (S.tutStep + 1 < TUT.length) goTut(S.tutStep + 1);
+    }
+    function finishTut() {
+      tutDone = true;
+      try { localStorage.setItem("schrodinger.tutorial", "1"); } catch (e) { /* storage blocked */ }
+      begin("play");
+      say("The real run starts: good luck!");
+    }
+
+    /* ---- world ---- */
+    function spawn() {
+      const far = S.dist > 250;
+      if (Math.random() < 0.24) {
+        S.things.push({ x: VW + 16, kind: "fish", lanes: [Math.floor(Math.random() * 3)], done: false });
+      } else {
+        let lanes = [Math.floor(Math.random() * 3)];
+        if (far && Math.random() < 0.4) {
+          const skip = Math.floor(Math.random() * 3); // two lanes: leave one free
+          lanes = [0, 1, 2].filter(function (i) { return i !== skip; });
+        }
+        S.things.push({ x: VW + 16, kind: Math.random() < 0.5 ? "flask" : "geiger", lanes: lanes, done: false });
+      }
+      S.spawn = (1.5 + Math.random() * 1.2) * (60 / S.speed) + 0.5;
     }
 
     function update(dt) {
-      if (S.state !== "play") return;
-      S.speed = Math.min(240, S.speed + 3.2 * dt);
-      S.score += dt * 10;
-      S.vy -= 760 * dt;
-      S.y = Math.max(0, S.y + S.vy * dt);
-      if (S.y === 0) S.vy = 0;
+      S.anim += dt;
+      S.flash = Math.max(0, S.flash - dt);
+      S.msgT = Math.max(0, S.msgT - dt);
+      if (S.mode !== "tut" && S.mode !== "play") return;
+      const dir = (S.down ? 1 : 0) - (S.up ? 1 : 0);
+      S.F = dir * F_TILT;
+      S.cool = Math.max(0, S.cool - dt);
+      evolve(dt);
+      S.ground = (S.ground + S.speed * dt) % 12;
 
-      S.spawn -= dt;
-      if (S.spawn <= 0) {
-        S.bugs.push({ x: VW + 8 });
-        if (Math.random() < 0.18 && S.speed > 130) S.bugs.push({ x: VW + 20 }); // a pair
-        S.spawn = (0.75 + Math.random() * 1.1) * (120 / S.speed) + 0.35;
+      if (S.mode === "tut") {
+        S.tutT += dt;
+        const step = TUT[S.tutStep];
+        if (step.auto && S.tutT > step.auto) nextTut();
+        if (S.tutStep === 4) {
+          if (dir !== 0) S.tiltHeld += dt;
+          if (S.tiltHeld >= 2) nextTut();
+        }
+        // after a success (flask passed, fish measured) wait a moment, then go on
+        if (S.tutOk >= 0 && S.tutT - S.tutOk > 1.6) { S.tutOk = -1; nextTut(); }
+      } else {
+        S.speed = Math.min(125, S.speed + 1.1 * dt);
+        S.dist += S.speed * dt / 12;
+        S.spawn -= dt;
+        if (S.spawn <= 0) spawn();
       }
-      S.bugs.forEach(function (bug) { bug.x -= S.speed * dt; });
-      S.bugs = S.bugs.filter(function (bug) { return bug.x > -12; });
 
-      // collision (boxes trimmed a little to feel fair)
-      const rx1 = 42, rx2 = 52, ry2 = GROUND - S.y, ry1 = ry2 - 13;
-      const hit = S.bugs.some(function (bug) {
-        return bug.x + 1 < rx2 && bug.x + 7 > rx1 && GROUND - 5 < ry2 && GROUND > ry1;
+      S.things.forEach(function (th) {
+        th.x -= S.speed * dt;
+        if (!th.done && th.x <= CAT_X && S.mode !== "over") { th.done = true; measure(th); }
       });
-      if (hit) {
-        S.state = "over";
-        const sc = Math.floor(S.score);
-        if (sc > best) {
-          best = sc;
-          try { localStorage.setItem("bughop.best", String(best)); } catch (e) { /* storage blocked */ }
+      S.things = S.things.filter(function (th) { return th.x > -40; });
+    }
+
+    // How close the next hazard is in each lane: 0 = none soon, 1 = arriving now.
+    const WARN_S = 1.8;
+    function danger() {
+      const d = [0, 0, 0], eta = [null, null, null];
+      S.things.forEach(function (th) {
+        if (th.done || th.kind === "fish") return;
+        const sec = (th.x - CAT_X) / S.speed;
+        if (sec < 0 || sec > WARN_S) return;
+        th.lanes.forEach(function (i) {
+          const v = 1 - sec / WARN_S;
+          if (v > d[i]) { d[i] = v; eta[i] = sec; }
+        });
+      });
+      return { level: d, eta: eta };
+    }
+
+    /* ---- drawing: the pixel world goes into the 320×180 buffer ---- */
+    function drawWorld() {
+      b.fillStyle = "#0b0f0c";
+      b.fillRect(0, 0, VW, VH);
+      // lab grid
+      b.fillStyle = "#121b15";
+      for (let x = PANEL + ((-S.ground * 0.5) % 12 + 12) % 12; x < VW; x += 12) b.fillRect(Math.round(x), 38, 1, VH - 38);
+      // lanes
+      LANE_Y.forEach(function (y, i) {
+        b.fillStyle = i % 2 ? "#0f1712" : "#0d140f";
+        b.fillRect(PANEL, y - 36, VW - PANEL, 36);
+        b.fillStyle = "#2f5a3c";
+        b.fillRect(PANEL, y, VW - PANEL, 1);
+        b.fillStyle = "#1f3325";
+        for (let x = PANEL - S.ground; x < VW; x += 12) if (x >= PANEL) b.fillRect(Math.round(x), y + 3, 5, 1);
+      });
+      // lanes about to be checked glow red
+      const dz = danger();
+      LANE_Y.forEach(function (y, i) {
+        if (!dz.level[i]) return;
+        b.globalAlpha = 0.08 + 0.22 * dz.level[i] * (0.75 + 0.25 * Math.sin(S.anim * 14));
+        b.fillStyle = "#f0876a";
+        b.fillRect(PANEL, y - 36, VW - PANEL, 36);
+        b.globalAlpha = 1;
+      });
+      // readout panel
+      b.fillStyle = "#0a110c";
+      b.fillRect(0, 36, PANEL, VH - 36);
+      b.fillStyle = "#26382b";
+      b.fillRect(PANEL, 36, 1, VH - 36);
+      b.fillRect(0, 36, VW, 1);
+
+      // hazards and fish (clipped to the playing field)
+      b.save();
+      b.beginPath();
+      b.rect(PANEL + 1, 37, VW - PANEL - 1, VH - 37);
+      b.clip();
+      S.things.forEach(function (th) {
+        const img = SPRITES[th.kind];
+        th.lanes.forEach(function (i) {
+          const w = img.width * 2, h = img.height * 2;
+          const y = th.kind === "fish" ? LANE_Y[i] - 26 + Math.round(Math.sin(S.anim * 5 + th.x) * 2) : LANE_Y[i] - h;
+          b.drawImage(img, Math.round(th.x - w / 2), y, w, h);
+        });
+      });
+      b.restore();
+
+      // the cat: one ghost per lane, as bright as its probability
+      const P = prob();
+      const frame = Math.floor(S.anim * 9) % 2 ? catB : catA;
+      for (let i = 0; i < 3; i++) {
+        if (P[i] < 0.004) continue;
+        b.globalAlpha = Math.min(1, 0.08 + 0.92 * P[i]);
+        b.drawImage(frame, CAT_X - 24, LANE_Y[i] - 30, 48, 30);
+      }
+      b.globalAlpha = 1;
+      if (S.flash > 0) {
+        b.globalAlpha = S.flash * 0.25;
+        b.fillStyle = "#d8f5e0";
+        b.fillRect(PANEL + 1, 37, VW - PANEL - 1, VH - 37);
+        b.globalAlpha = 1;
+      }
+    }
+
+    /* ---- drawing: text and numbers at full screen resolution ---- */
+    function txt(ctx, str, x, y, size, color, align, weight, font) {
+      ctx.font = (weight || 400) + " " + size + "px " + (font || MONO);
+      ctx.textAlign = align || "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = color;
+      ctx.fillText(str, x, y);
+    }
+    function cnum(re, im) {
+      const sgn = function (v) { return v < 0 ? "−" : "+"; };
+      return sgn(re) + Math.abs(re).toFixed(2) + " " + sgn(im) + " " + Math.abs(im).toFixed(2) + "i";
+    }
+
+    function drawHud(ctx, X, Y, s) {
+      const f = Math.max(10, Math.min(18, s * 4.4));      // small text
+      const fb = Math.max(13, Math.min(26, s * 6.6));     // big numbers
+      const P = prob();
+      const dz = danger();
+
+      // top bar: time, constants and the equation (or the tutorial)
+      const tut = S.mode === "tut" ? TUT[S.tutStep] : null;
+      const glow = tut ? tut.glow : [];
+      const pulse = 0.55 + 0.45 * Math.sin(S.anim * 6);
+      if (tut) {
+        txt(ctx, tut.title, X(4), Y(1.5), fb, "#d8f5e0", "left", 700, SANS);
+        txt(ctx, "Step " + (S.tutStep + 1) + " of " + TUT.length, X(VW - 4), Y(3), f, "#5fa36f", "right");
+        tut.lines.forEach(function (line, n) { txt(ctx, line, X(4), Y(11.5 + n * 6.8), f, "#c4d6c8"); });
+        let goal = tut.goal;
+        if (S.tutStep === 3 && S.fails >= 2) goal = "Tip: wait until the top or bottom % is high, then OBSERVE.";
+        if (S.tutStep === 4) goal += "   " + Math.min(100, Math.round(S.tiltHeld / 2 * 100)) + "%";
+        if (goal) txt(ctx, "▶ " + goal, X(4), Y(26), f, "#d7f56a", "left", 700);
+      } else {
+        txt(ctx, "t = " + S.t.toFixed(1) + " s   J = " + J.toFixed(2) + "   F = " + (S.F >= 0 ? "+" : "−") + Math.abs(S.F).toFixed(1) +
+          "   ΣP = " + P.reduce(function (a, p) { return a + p; }, 0).toFixed(3), X(4), Y(3), f, "#9ba89d");
+        const score = Math.floor(S.dist) + S.fish * 25;
+        txt(ctx, "SCORE " + score + "   BEST " + best, X(VW - 4), Y(3), f * 1.05, "#d8f5e0", "right", 700, SANS);
+      }
+      if (!tut) {
+        txt(ctx, "i dψ/dt = Hψ,   H = −J(|0⟩⟨1| + |1⟩⟨2| + h.c.) + F·(n − 1)", X(4), Y(13), f, "#5fa36f");
+        txt(ctx, "OBSERVE " + (S.cool > 0 ? "recharging " + S.cool.toFixed(1) + " s" : "ready"), X(4), Y(22), f, S.cool > 0 ? "#7d8a80" : "#8fd8a5");
+      }
+
+      // per lane: probability, amplitude, bar and a phase dial
+      for (let i = 0; i < 3; i++) {
+        const y = LANE_Y[i];
+        txt(ctx, "|" + i + "⟩", X(3), Y(y - 33), f, "#5fa36f");
+        const hot = dz.level[i] > 0;
+        txt(ctx, pct(P[i]), X(PANEL - 4), Y(y - 34), fb, hot ? "#f0876a" : P[i] > 0.5 ? "#d8f5e0" : "#8fd8a5", "right", 700, SANS);
+        ctx.fillStyle = "#1f3325";
+        ctx.fillRect(X(3), Y(y - 21), (PANEL - 22) * s, 3 * s);
+        ctx.fillStyle = "#8fd8a5";
+        ctx.fillRect(X(3), Y(y - 21), (PANEL - 22) * s * P[i], 3 * s);
+        if (tut) ctx.globalAlpha = 0.35; // the maths is still there, just quieter
+        txt(ctx, "ψ " + cnum(S.re[i], S.im[i]), X(3), Y(y - 14), f * 0.92, "#9ba89d");
+        // phase dial: arrow = complex amplitude
+        const cx = X(PANEL - 9), cy = Y(y - 20), r = 6 * s;
+        ctx.strokeStyle = "#2f5a3c";
+        ctx.lineWidth = Math.max(1, s * 0.6);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#d7f56a";
+        ctx.lineWidth = Math.max(1.5, s * 0.8);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + S.re[i] * r, cy - S.im[i] * r); ctx.stroke();
+        ctx.globalAlpha = 1;
+        // warning: which lane gets checked, and when
+        if (hot && dz.eta[i] != null) txt(ctx, "⚠ checked in " + dz.eta[i].toFixed(1) + " s", X(PANEL + 6), Y(y - 34), f, "#f0876a", "left", 700);
+      }
+      // tutorial highlights: a pulsing frame around what the step is about
+      ctx.lineWidth = Math.max(2, s * 0.9);
+      ctx.strokeStyle = "rgba(215, 245, 106, " + pulse.toFixed(2) + ")";
+      if (glow.indexOf("panel") >= 0) ctx.strokeRect(X(1), Y(38), (PANEL - 2) * s, (VH - 40) * s);
+      if (glow.indexOf("lane1") >= 0) ctx.strokeRect(X(1), Y(LANE_Y[1] - 36), (VW - 2) * s, 36 * s);
+
+      // last event
+      if (S.msgT > 0 && S.msg) {
+        ctx.globalAlpha = Math.min(1, S.msgT * 2);
+        txt(ctx, S.msg, X(PANEL + 6), Y(VH - 10), f, "#d7f56a");
+        ctx.globalAlpha = 1;
+      }
+
+      // title and game-over cards
+      if (S.mode === "title" || S.mode === "over") {
+        ctx.fillStyle = "rgba(6, 17, 10, 0.86)";
+        ctx.fillRect(X(PANEL + 14), Y(46), (VW - PANEL - 28) * s, 118 * s);
+        const cx = X(PANEL + (VW - PANEL) / 2);
+        if (S.mode === "title") {
+          txt(ctx, "SCHRÖDINGER’S CAT", cx, Y(54), fb * 1.5, "#d8f5e0", "center", 600, PIXEL);
+          txt(ctx, "The cat is in 3 lanes at once. Hazards measure their lane.", cx, Y(80), f, "#9ba89d", "center");
+          txt(ctx, "Observe at the right moment so it’s never found next to one.", cx, Y(88), f, "#9ba89d", "center");
+          txt(ctx, "SPACE / OBSERVE: " + (tutDone ? "play" : "start with the tutorial"), cx, Y(108), f * 1.1, "#d7f56a", "center", 700);
+          txt(ctx, "↑ ↓ tilt   ·   T tutorial   ·   Esc quit", cx, Y(122), f, "#5fa36f", "center");
+          if (best) txt(ctx, "Best: " + best, cx, Y(138), f, "#8fd8a5", "center");
+        } else {
+          txt(ctx, "MEASURED.", cx, Y(52), fb * 1.5, "#f0876a", "center", 600, PIXEL);
+          txt(ctx, S.over.text, cx, Y(74), f, "#d8f5e0", "center");
+          txt(ctx, "Score " + S.over.score + "   ·   Best " + best, cx, Y(84), f * 1.1, "#d7f56a", "center", 700, SANS);
+          wrap(ctx, S.fact, cx, Y(100), (VW - PANEL - 44) * s, f * 0.95, "#9ba89d");
+          txt(ctx, "SPACE / OBSERVE: try again   ·   T tutorial", cx, Y(150), f, "#8fd8a5", "center");
         }
       }
     }
-
-    function text(str, x, y, sizePx, color, align) {
-      b.font = sizePx + 'px "Pixelify Sans", monospace';
-      b.textAlign = align || "left";
-      b.textBaseline = "top";
-      b.fillStyle = "#06110a";
-      b.fillText(str, x + 1, y + 1);
-      b.fillStyle = color;
-      b.fillText(str, x, y);
-    }
-
-    function render(t, dt) {
-      b.fillStyle = "#0b0f0c";
-      b.fillRect(0, 0, VW, VH);
-
-      // stars (slow parallax)
-      S.stars.forEach(function (s) {
-        if (S.state === "play") s.x -= S.speed * 0.12 * dt;
-        if (s.x < 0) s.x += VW;
-        b.fillStyle = s.big ? "#3f7d52" : "#1f3325";
-        b.fillRect(Math.round(s.x), Math.round(s.y), s.big ? 2 : 1, s.big ? 2 : 1);
+    function wrap(ctx, str, cx, y, maxW, size, color) {
+      ctx.font = size + "px " + MONO;
+      const words = str.split(" ");
+      let line = "", n = 0;
+      words.forEach(function (w) {
+        const test = line ? line + " " + w : w;
+        if (ctx.measureText(test).width > maxW && line) { txt(ctx, line, cx, y + n * size * 1.35, size, color, "center"); line = w; n++; }
+        else line = test;
       });
-
-      // ground
-      if (S.state === "play") S.ground = (S.ground + S.speed * dt) % 8;
-      b.fillStyle = "#2f5a3c";
-      b.fillRect(0, GROUND + 1, VW, 1);
-      b.fillStyle = "#1f3325";
-      for (let x = -S.ground; x < VW; x += 8) b.fillRect(Math.round(x), GROUND + 5, 4, 1);
-      for (let x = -S.ground * 0.5; x < VW; x += 16) b.fillRect(Math.round(x) + 6, GROUND + 10, 2, 1);
-
-      // bugs
-      const step = Math.floor(t * 8) % 2;
-      S.bugs.forEach(function (bug) { b.drawImage(step ? bugB : bugA, Math.round(bug.x), GROUND - 5); });
-
-      // robot
-      const legs = S.state === "play" && S.y === 0 && step ? robotB : robotA;
-      b.drawImage(legs, 40, Math.round(GROUND - 15 - S.y));
-
-      // HUD
-      text("HI " + String(best).padStart(5, "0") + "   " + String(Math.floor(S.score)).padStart(5, "0"), VW - 8, 8, 10, "#8fd8a5", "right");
-      if (S.state === "ready") {
-        text("BUG HOP", VW / 2, 52, 24, "#d8f5e0", "center");
-        text("SPACE / TAP TO JUMP", VW / 2, 84, 10, "#8fd8a5", "center");
-        text("ESC TO QUIT", VW / 2, 98, 10, "#5fa36f", "center");
-      } else if (S.state === "over") {
-        text("GAME OVER", VW / 2, 56, 20, "#f0876a", "center");
-        text("SPACE / TAP TO RETRY", VW / 2, 84, 10, "#8fd8a5", "center");
-      }
+      if (line) txt(ctx, line, cx, y + n * size * 1.35, size, color, "center");
     }
 
+    /* ---- controls ---- */
     const quit = el("button", "game-quit", "Quit");
     quit.type = "button";
+    const pad = el("div", "qc-pad");
+    const bUp = el("button", "qc-btn", "TILT ▲");
+    const bObs = el("button", "qc-btn qc-observe", "OBSERVE");
+    const bDown = el("button", "qc-btn", "TILT ▼");
+    [bUp, bObs, bDown].forEach(function (x) { x.type = "button"; pad.append(x); });
+    const skip = el("button", "game-quit qc-skip", "Skip tutorial");
+    skip.type = "button";
+    const extra = el("div", "qc-extra");
+    extra.append(quit, skip, pad);
+    // keep the HTML controls in step with the game: skip only in the tutorial,
+    // and the buttons the current tutorial step is about gently glow
+    function syncControls() {
+      const tut = S.mode === "tut" ? TUT[S.tutStep] : null;
+      skip.hidden = !tut;
+      bObs.classList.toggle("qc-glow", !!tut && tut.glow.indexOf("observe") >= 0);
+      const tilt = !!tut && tut.glow.indexOf("tilt") >= 0;
+      bUp.classList.toggle("qc-glow", tilt);
+      bDown.classList.toggle("qc-glow", tilt);
+    }
+
+    function hold(btn, key) {
+      btn.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); S[key] = true; btn.setPointerCapture(e.pointerId); });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+        btn.addEventListener(type, function () { S[key] = false; });
+      });
+    }
+    hold(bUp, "up");
+    hold(bDown, "down");
+    bObs.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); observe(); });
 
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); game.close(); return; }
       if (e.target === quit && e.key === "Enter") return; // Enter on Quit quits
-      if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === "Enter") {
-        e.preventDefault();
-        if (!e.repeat) jump();
-      }
+      const k = e.key.toLowerCase();
+      if (k === "arrowup" || k === "w") { e.preventDefault(); S.up = true; }
+      else if (k === "arrowdown" || k === "s") { e.preventDefault(); S.down = true; }
+      else if (k === " " || k === "enter") { e.preventDefault(); if (!e.repeat) observe(); }
+      else if (k === "t" && (S.mode === "title" || S.mode === "over")) { e.preventDefault(); begin("tut"); }
+    }
+    function onKeyUp(e) {
+      const k = e.key.toLowerCase();
+      if (k === "arrowup" || k === "w") S.up = false;
+      if (k === "arrowdown" || k === "s") S.down = false;
     }
     function onPointer(e) {
-      if (e.target === quit) return;
+      if (e.target.closest("button")) return;
       e.preventDefault();
-      jump();
+      observe();
     }
 
+    let lastT = 0;
     const game = openOverlay(function (ctx, w, h, t) {
-      const dt = Math.min(0.05, t - S.last);
-      S.last = t;
+      const dt = Math.max(0, Math.min(0.05, t - lastT)); // never step backwards
+      lastT = t;
       update(dt);
-      render(t, dt);
-      let scale = Math.min(w / VW, h / VH);
-      if (scale >= 2) scale = Math.floor(scale);
-      const dw = Math.round(VW * scale), dh = Math.round(VH * scale);
+      syncControls();
+      drawWorld();
+      const room = h - Math.min(110, Math.max(80, h * 0.14)); // keep the buttons clear
+      let s = Math.min(w / VW, room / VH);
+      if (s >= 2) s = Math.floor(s * 2) / 2;
+      const dw = VW * s, dh = VH * s;
+      const ox = Math.round((w - dw) / 2), oy = Math.round(Math.max(0, (room - dh) / 2));
       ctx.fillStyle = "#0b0f0c";
       ctx.fillRect(0, 0, w, h);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(buf, Math.round((w - dw) / 2), Math.round((h - dh) / 2), dw, dh);
+      ctx.drawImage(buf, ox, oy, dw, dh);
+      drawHud(ctx, function (bx) { return ox + bx * s; }, function (by) { return oy + by * s; }, s);
     }, {
       className: "game",
       interactive: true,
-      dialogLabel: "Bug Hop mini-game. Space or tap to jump, Escape to quit.",
+      dialogLabel: "Schrödinger’s Cat, a quantum mini-game. Space observes, arrow keys tilt, Escape quits.",
       frameMs: 14,
-      extra: quit,
+      extra: extra,
       onClose: function () {
         window.removeEventListener("keydown", onKey, true);
+        window.removeEventListener("keyup", onKeyUp, true);
         if (opener) opener.focus();
       },
     });
     if (!game) return;
 
     quit.addEventListener("click", function () { game.close(); });
+    skip.addEventListener("click", function () { finishTut(); game.box.focus({ preventScroll: true }); });
     game.box.addEventListener("pointerdown", onPointer);
     window.addEventListener("keydown", onKey, true);
-    // Focus the game area (not the Quit button), so Space always jumps.
+    window.addEventListener("keyup", onKeyUp, true);
     game.box.tabIndex = -1;
     game.box.focus({ preventScroll: true });
   }

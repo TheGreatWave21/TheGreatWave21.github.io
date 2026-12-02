@@ -17,6 +17,10 @@ work, what I'm currently exploring, and contact.
   friction are constants at the top of that function.
 - "Latest on GitHub" (`initActivity` in `script.js`) lists the most
   recently updated public repos. Add a repo name to `HIDE` to leave it out.
+- "Chess on Lichess" (`initChess`) shows live Lichess ratings for `Schildie`.
+- The ginger cat on the contact box opens **Schrödinger’s Cat** (`schrodinger` in
+  `script.js`), a small quantum game: the cat is spread over three lanes and
+  moves by the real Schrödinger equation. Typing `play` opens it too.
 - `/barcona-systems/` and `/flow/` are separate project-page repos.
 - After editing `style.css` or `script.js`, bump the `?v=` number on their
   links in `index.html` so browsers fetch the new version.
